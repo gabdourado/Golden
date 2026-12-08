@@ -1,3 +1,5 @@
+// Example 7
+
 int v[5]
 int i = 0, x, sum = 0, max
 

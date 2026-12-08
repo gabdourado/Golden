@@ -1,3 +1,5 @@
+// Example 1
+
 print("Approximating 'e' number with a Taylor series")
 print("e = 1 + 1/1! + 1/2! + 1/3! + ...")
 
