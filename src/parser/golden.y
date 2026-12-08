@@ -10,13 +10,14 @@
     float Float;
     char* Str;
     Ast*  a;
-    int op;
+    int Int;
 }
 
-%token <Float> NUM
+%token <Int> INUM
+%token <Float> FNUM
 %token <Str> VAR STRING
-%token <op> CMP
-%token PRINT INPUT FLOAT SQRT SIN COS TAN LOG ABS IF ELSE WHILE
+%token <Int> CMP TYPE
+%token PRINT INPUT SQRT SIN COS TAN LOG ABS IF ELSE WHILE
 
 %type <a> list statement declaration decl_list decl_item assignment write read flow C E T U P F
 
@@ -47,7 +48,7 @@ flow
     ;
 
 declaration
-    : FLOAT decl_list { $$ = $2; }
+    : TYPE decl_list { set_type($2, $1); $$ = $2; }
     ;
 
 decl_list
@@ -56,17 +57,18 @@ decl_list
     ;
 
 decl_item
-    : VAR         { $$ = newNamed(NODE_DECL, $1, NULL); }
-    | VAR '=' C   { $$ = newNamed(NODE_DECL, $1, $3); }
+    : VAR          { $$ = newNamed(NODE_DECL, $1, NULL); }
+    | VAR '=' C    { $$ = newNamed(NODE_DECL, $1, $3); }
+    | VAR '['INUM']' {$$ = newArray(NODE_ARRAY, $1, $3); }
     ;
 
 assignment
-    : VAR '=' C   { $$ = newNamed(NODE_ATRIB, $1, $3); }
+    : VAR '=' C            { $$ = newNamed(NODE_ATRIB, $1, $3); }
+    | VAR '[' E ']' '=' C  { $$ = newArrayAtr(NODE_ARRAY_ATR, $1, $3, $6); }
     ;
 
 write
     : PRINT '(' C ')'      { $$ = newNode(NODE_PRINT, $3, NULL); }
-    | PRINT '(' STRING ')' { $$ = newStr($3); }
     ;
 
 read
@@ -96,7 +98,10 @@ P   : F '^' U { $$ = newNode(NODE_POW, $1, $3); }
     ;
 
 F   : '(' E ')'      { $$ = $2; }
-    | NUM            { $$ = newFloat($1); }
+    | INUM           { $$ = newInt($1); }
+    | FNUM           { $$ = newFloat($1); }
+    | STRING         { $$ = newStr($1); }
+    | VAR '[' E ']'  { $$ = newArrayRead($1, $3); }
     | VAR            { $$ = newVar($1); }
     | SQRT '(' E ')' { $$ = newNode(NODE_SQRT, $3, NULL); }
     | SIN  '(' E ')' { $$ = newNode(NODE_SIN,  $3, NULL); }

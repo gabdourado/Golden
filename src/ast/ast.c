@@ -1,8 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <math.h>
-#include "ast.h"
+#include <string.h>
+
+#include "ast/ast.h"
+#include "helper/helper.h"
 
 static Vars* tab = NULL;
 
@@ -36,8 +38,25 @@ Ast* newNode(int type, Ast* l, Ast* r) {
 
 Ast* newFloat(float v) {
     Ast* n = calloc(1, sizeof(Ast));
-    n->nodetype = NODE_FLOAT;
-    n->v = v;
+    n->nodetype = NODE_CONST;
+    n->value.type = T_FLOAT;
+    n->value.as.f = v;
+    return n;
+}
+
+Ast* newInt(int v) {
+    Ast* n = calloc(1, sizeof(Ast));
+    n->nodetype = NODE_CONST;
+    n->value.type = T_INT;
+    n->value.as.i = v;
+    return n;
+}
+
+Ast* newStr(char* s) {
+    Ast* n = calloc(1, sizeof(Ast));
+    n->nodetype = NODE_CONST;
+    n->value.type = T_STRING;
+    n->value.as.s = strdup(s);
     return n;
 }
 
@@ -56,22 +75,15 @@ Ast* newNamed(int type, char* name, Ast* l) {
     return n;
 }
 
-Ast* newStr(char* s) {
-    Ast* n = calloc(1, sizeof(Ast));
-    n->nodetype = NODE_PRINTSTR;
-    n->str = strdup(s);
-    return n;
-}
-
 Ast * newCmp(int op_type, Ast *l, Ast *r) {
-	Ast *new = (Ast*)malloc(sizeof(Ast));
+	Ast *new = calloc(1, sizeof(Ast));
 	switch(op_type){
-		case 1: new->nodetype = NODE_G; break;
-		case 2: new->nodetype = NODE_L; break;
+		case 1: new->nodetype = NODE_G;  break;
+		case 2: new->nodetype = NODE_L;  break;
 		case 3: new->nodetype = NODE_GE; break;
 		case 4: new->nodetype = NODE_LE; break;
-		case 5: new->nodetype = NODE_E; break;
-		case 6: new->nodetype = NODE_D; break;
+		case 5: new->nodetype = NODE_E;  break;
+		case 6: new->nodetype = NODE_D;  break;
 	}
 	new->left = l;
 	new->right = r;
@@ -79,7 +91,7 @@ Ast * newCmp(int op_type, Ast *l, Ast *r) {
 }
 
 Ast * newFlow(int nodetype, Ast *cond, Ast *l, Ast *r) {
-	Ast *new = (Ast*)malloc(sizeof(Ast));
+	Ast *new = calloc(1, sizeof(Ast));
 	new->nodetype = nodetype;
 	new->cond = cond;
 	new->left = l;
@@ -87,102 +99,130 @@ Ast * newFlow(int nodetype, Ast *cond, Ast *l, Ast *r) {
 	return new;
 }
 
-float eval(Ast* n) {
-    if (!n) return 0;
+Ast* newArray(int nodetype, char* name, int size){
+    Ast* n = calloc(1, sizeof(Ast));
+    n->nodetype = nodetype;
+    n->size     = size; 
+    strncpy(n->name, name, 49);
+    return n;
+}
+
+Ast* newArrayAtr(int nodetype, char* name, Ast* idx, Ast* val){
+    Ast* n = calloc(1, sizeof(Ast));
+    n->nodetype = nodetype;
+    strncpy(n->name, name, 49);
+    n->left  = idx;
+    n->right = val;
+    return n;
+}
+
+Ast* newArrayRead(char* name, Ast* idx) {
+    return newNamed(NODE_ARRAY_READ, name, idx);
+}
+
+void set_type(Ast* n, int t) {
+    if (!n) return;
+    if (n->nodetype == NODE_BLOCO) { set_type(n->left, t); set_type(n->right, t); }
+    else n->vtype = t;
+}
+    
+Value eval(Ast* n) {
+    if (!n) return mkInt(0);
     switch (n->nodetype) {
-        case NODE_FLOAT: return n->v;
+        case NODE_CONST: return n->value;
         case NODE_VAR: {
             Vars* p = search_var(n->name);
-            if (!p) { report_error("Variable not defined"); return 0; }
-            return p->valor;
+            if (!p) { report_error("Variable not defined"); return mkInt(0); }
+            return p->vvalue;
         }
-        case NODE_G:   return (eval(n->left) > eval(n->right))  ? 1 : 0; break;
-        case NODE_L:   return (eval(n->left) < eval(n->right))  ? 1 : 0; break;
-        case NODE_GE:  return (eval(n->left) >= eval(n->right)) ? 1 : 0; break;
-        case NODE_LE:  return (eval(n->left) <= eval(n->right)) ? 1 : 0; break;
-        case NODE_E:   return (eval(n->left) == eval(n->right)) ? 1 : 0; break;
-        case NODE_D:   return (eval(n->left) != eval(n->right)) ? 1 : 0; break;
-        case NODE_ADD: return eval(n->left) + eval(n->right);
-        case NODE_SUB: return eval(n->left) - eval(n->right);
-        case NODE_MUL: return eval(n->left) * eval(n->right);
-        case NODE_DIV: {
-            float d = eval(n->right);
-            if (d == 0) { report_error("Division by zero"); return 0; }
-            return eval(n->left) / d;
+        case NODE_ADD: case NODE_SUB: case NODE_MUL: case NODE_DIV:
+            return arith(n->nodetype, eval(n->left), eval(n->right));
+        case NODE_G: case NODE_L: case NODE_GE: case NODE_LE: case NODE_E: case NODE_D:
+            return cmp(n->nodetype, eval(n->left), eval(n->right));
+        case NODE_SQRT: case NODE_SIN: case NODE_COS: case NODE_TAN: case NODE_LOG:
+                return mathfn(n->nodetype, eval(n->left));
+        case NODE_POW: {
+            Value a = eval(n->left), b = eval(n->right);
+            if (a.type == T_STRING || b.type == T_STRING) { report_error("Type mismatch"); return mkInt(0); }
+            return mkFloat(powf(tof(a), tof(b)));
         }
-        case NODE_SQRT: {
-            float x = eval(n->left);
-            if(x < 0) {
-                printf("Undefined\n"); 
-                return 0;
-            } return sqrt(x);
+        case NODE_ABS: {
+            Value v = eval(n->left);
+            if (v.type == T_STRING) { report_error("Type mismatch"); return mkInt(0); }
+            if (v.type == T_INT) return mkInt(abs(v.as.i));
+            return mkFloat(fabs(v.as.f));
         }
-        case NODE_POW: return powf(eval(n->left), eval(n->right));
-        case NODE_SIN: return sin(eval(n->left));
-        case NODE_COS: return cos(eval(n->left));
-        case NODE_TAN: return tan(eval(n->left));
-        case NODE_LOG: {
-            float x = eval(n->left);
-            if(x < 0) {
-                printf("Undefined\n"); 
-                return 0;  
-            }
-            return log10(x);
+        case NODE_NEG: {
+            Value v = eval(n->left);
+            if (v.type == T_STRING) { report_error("Type mismatch"); return mkInt(0); }
+            if (v.type == T_INT) return mkInt(-v.as.i);
+            return mkFloat(-v.as.f);
         }
-        case NODE_ABS: return fabs(eval(n->left));
-        case NODE_NEG: return -eval(n->left);
         case NODE_DECL: {
-            if (search_var(n->name)) { report_error("Variable already declared"); return 0; }
+            if (search_var(n->name)) { report_error("Variable already declared"); return mkInt(0); }
             Vars* p = new_var(n->name);
-            p->valor = eval(n->left); 
-            return p->valor;
+            p->vtype = n->vtype;
+            if (n->left) {
+                Value v = eval(n->left);
+                if (!assignable(p->vtype, v.type)) { report_error("Type mismatch"); return mkInt(0); }
+                p->vvalue = coerce(p->vtype, v);
+            } else {
+                p->vvalue = p->vtype == T_STRING ? mkStr(strdup("")) : coerce(p->vtype, mkInt(0));
+            }
+            return p->vvalue;
         }
         case NODE_ATRIB: {
             Vars* p = search_var(n->name);
-            if (!p) { report_error("Variable not defined"); return 0; }
-            p->valor = eval(n->left);
-            return p->valor;
+            if (!p) { report_error("Variable not defined"); return mkInt(0); }
+            Value v = eval(n->left);
+            if (!assignable(p->vtype, v.type)) { report_error("Type mismatch"); return p->vvalue; }
+            p->vvalue = coerce(p->vtype, v);
+            return p->vvalue;
         }
         case NODE_PRINT: {
-            float v = eval(n->left);
-            printf("%g\n", v);
+            Value v = eval(n->left);
+            if (v.type == T_INT)   printf("%d\n", v.as.i);
+            else if (v.type == T_FLOAT) printf("%g\n", v.as.f);
+            else printf("%s\n", v.as.s);
             return v;
-        }
-        case NODE_PRINTSTR: {
-            printf("%s\n", n->str);
-            return 0;
         }
         case NODE_INPUT: {
             Vars* p = search_var(n->name);
-            if (!p) { report_error("Variable not defined"); return 0; }
-
-            float v;
-            if (scanf("%f", &v) != 1) {
-                report_error("Invalid input");
-                int c;
-                while ((c = getchar()) != '\n' && c != EOF);
-                return 0;
+            if (!p) { report_error("Variable not defined"); return mkInt(0); }
+            if (p->vtype == T_INT) { 
+                int x;   
+                if (scanf("%d", &x) == 1) p->vvalue = mkInt(x);   
+                else report_error("Invalid input"); 
             }
-            p->valor = v;
-            return v;
+            if (p->vtype == T_FLOAT) { 
+                float x; 
+                if (scanf("%f", &x) == 1) p->vvalue = mkFloat(x); 
+                else report_error("Invalid input"); 
+            }
+            if (p->vtype == T_STRING){ 
+                char buf[256]; 
+                if (scanf("%255s", buf) == 1) p->vvalue = mkStr(strdup(buf)); 
+                else report_error("Invalid input"); 
+            }
+            return p->vvalue;
         }
         case NODE_IF:
-            if (eval(n->cond) != 0)
+            if (truthy(eval(n->cond)))
                 eval(n->left);
-            return 0;
+            return mkInt(0);
         case NODE_IFELSE:
-            if (eval(n->cond) != 0)
+            if (truthy(eval(n->cond)))
                 eval(n->left);
             else
                 eval(n->right);
-            return 0;
+            return mkInt(0);
         case NODE_WHILE:
-            while(eval(n->cond) != 0) {
+            while(truthy(eval(n->cond))) {
                 eval(n->left);
-            } return 0;
+            } return mkInt(0); 
         case NODE_BLOCO:
             eval(n->left);
             return eval(n->right);
     }
-    return 0;
+    return mkInt(0);
 }
