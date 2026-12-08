@@ -16,7 +16,7 @@ Not all that glitters is code, but Golden might be.
 
 ```bash
 make
-./build/golden.out examples/example8.au
+make run
 ```
 
 Requires `gcc`, `make`, `flex` and `bison`.
