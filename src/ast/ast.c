@@ -116,10 +116,6 @@ Ast* newArrayAtr(int nodetype, char* name, Ast* idx, Ast* val){
     return n;
 }
 
-Ast* newArrayRead(char* name, Ast* idx) {
-    return newNamed(NODE_ARRAY_READ, name, idx);
-}
-
 void set_type(Ast* n, int t) {
     if (!n) return;
     if (n->nodetype == NODE_BLOCO) { set_type(n->left, t); set_type(n->right, t); }

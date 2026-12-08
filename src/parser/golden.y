@@ -57,8 +57,8 @@ decl_list
     ;
 
 decl_item
-    : VAR          { $$ = newNamed(NODE_DECL, $1, NULL); }
-    | VAR '=' C    { $$ = newNamed(NODE_DECL, $1, $3); }
+    : VAR            { $$ = newNamed(NODE_DECL, $1, NULL); }
+    | VAR '=' C      { $$ = newNamed(NODE_DECL, $1, $3); }
     | VAR '['INUM']' {$$ = newArray(NODE_ARRAY, $1, $3); }
     ;
 
@@ -101,7 +101,7 @@ F   : '(' E ')'      { $$ = $2; }
     | INUM           { $$ = newInt($1); }
     | FNUM           { $$ = newFloat($1); }
     | STRING         { $$ = newStr($1); }
-    | VAR '[' E ']'  { $$ = newArrayRead($1, $3); }
+    | VAR '[' E ']'  { $$ = newNamed(NODE_ARRAY_READ, $1, $3); } // Retirei a função newArrayRead
     | VAR            { $$ = newVar($1); }
     | SQRT '(' E ')' { $$ = newNode(NODE_SQRT, $3, NULL); }
     | SIN  '(' E ')' { $$ = newNode(NODE_SIN,  $3, NULL); }
