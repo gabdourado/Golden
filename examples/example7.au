@@ -1,0 +1,28 @@
+int v[5]
+int i = 0, x, sum = 0, max
+
+print("Enter 5 integers:")
+while (i < 5) {
+    input(x)
+    v[i] = x
+    i = i + 1
+}
+
+max = v[0]
+i = 0
+while (i < 5) {
+    sum = sum + v[i]
+    if (v[i] > max) {
+        max = v[i]
+    }
+    i = i + 1
+}
+
+print("Sum:")
+print(sum)
+print("Max:")
+print(max)
+
+float avg = sum / 5.0
+print("Average:")
+print(avg)

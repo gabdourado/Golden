@@ -133,6 +133,7 @@ Value eval(Ast* n) {
         case NODE_VAR: {
             Vars* p = search_var(n->name);
             if (!p) { report_error("Variable not defined"); return mkInt(0); }
+            if (p->size > 0) { report_error("Array needs an index"); return mkInt(0); }
             return p->vvalue;
         }
         case NODE_ADD: case NODE_SUB: case NODE_MUL: case NODE_DIV:
@@ -174,10 +175,41 @@ Value eval(Ast* n) {
         case NODE_ATRIB: {
             Vars* p = search_var(n->name);
             if (!p) { report_error("Variable not defined"); return mkInt(0); }
+            if (p->size > 0) { report_error("Array needs an index"); return mkInt(0); }
             Value v = eval(n->left);
             if (!assignable(p->vtype, v.type)) { report_error("Type mismatch"); return p->vvalue; }
             p->vvalue = coerce(p->vtype, v);
             return p->vvalue;
+        }
+        case NODE_ARRAY: {
+            Vars* p = new_var(n->name);
+            p->vtype = n->vtype;
+            p->size  = n->size;
+            p->arr   = calloc(n->size, sizeof(Value));
+            for (int i = 0; i < n->size; i++)
+                p->arr[i] = (p->vtype == T_STRING) ? mkStr(strdup("")) : coerce(p->vtype, mkInt(0));
+            return mkInt(0);
+        }
+        case NODE_ARRAY_READ: {
+            Vars* p = search_var(n->name);
+            if (!p) { report_error("Variable not defined"); return mkInt(0); }
+            if (p->size == 0) { report_error("Not an array"); return mkInt(0); }
+            Value idx = eval(n->left);
+            if (idx.type != T_INT) { report_error("Type mismatch"); return mkInt(0); }
+            if (idx.as.i < 0 || idx.as.i >= p->size) { report_error("Index out of bounds"); return mkInt(0); }
+            return p->arr[idx.as.i];
+        }
+         case NODE_ARRAY_ATR: {
+            Vars* p = search_var(n->name);
+            if (!p) { report_error("Variable not defined"); return mkInt(0); }
+            if (p->size == 0) { report_error("Not an array"); return mkInt(0); }
+            Value idx = eval(n->left);
+            if (idx.type != T_INT) { report_error("Type mismatch"); return mkInt(0); }
+            if (idx.as.i < 0 || idx.as.i >= p->size) { report_error("Index out of bounds"); return mkInt(0); }
+            Value val = eval(n->right);
+            if (!assignable(p->vtype, val.type)) { report_error("Type mismatch"); return mkInt(0); }
+            p->arr[idx.as.i] = coerce(p->vtype, val);
+            return p->arr[idx.as.i];
         }
         case NODE_PRINT: {
             Value v = eval(n->left);
@@ -189,6 +221,7 @@ Value eval(Ast* n) {
         case NODE_INPUT: {
             Vars* p = search_var(n->name);
             if (!p) { report_error("Variable not defined"); return mkInt(0); }
+            if (p->size > 0) { report_error("Array needs an index"); return mkInt(0); }
             if (p->vtype == T_INT) { 
                 int x;   
                 if (scanf("%d", &x) == 1) p->vvalue = mkInt(x);   

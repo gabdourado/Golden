@@ -1,0 +1,30 @@
+int array[5]
+
+int x, i, j, temp
+i = 0
+while (i < 5) {
+    input(x)
+    array[i] = x
+    i = i + 1
+}
+
+i = 0
+while (i < 5) {
+    j = 1
+    while (j < 5 - i) {
+        if (array[j] < array[j - 1]) {
+            temp         = array[j]
+            array[j]     = array[j - 1]
+            array[j - 1] = temp
+        }
+        j = j + 1
+    }
+    i = i + 1
+}
+
+i = 0
+print("Array: ")
+while (i < 5) {
+    print(array[i])
+    i = i + 1
+}
