@@ -8,7 +8,7 @@
 
 static Vars* tab = NULL;
 
-void report_error(char* msg) { printf("Error: %s\n", msg); }
+void report_error(char* msg) { fflush(stdout); printf("Error: %s\n", msg); exit(1); }
 
 static Vars* search_var(char* name) {
     Vars* l_aux = tab;
@@ -178,6 +178,7 @@ Value eval(Ast* n) {
             return p->vvalue;
         }
         case NODE_ARRAY: {
+            if (search_var(n->name)) { report_error("Variable already declared"); return mkInt(0); }
             Vars* p = new_var(n->name);
             p->vtype = n->vtype;
             p->size  = n->size;

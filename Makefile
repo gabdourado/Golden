@@ -7,7 +7,7 @@ build/golden.out: src/parser/golden.y src/parser/golden.l src/ast/ast.c src/help
 	gcc -Isrc build/golden.tab.c src/ast/ast.c src/helper/helper.c -o build/golden.out -lfl -lm
 
 run: build/golden.out
-	./build/golden.out examples/example8.au
+	./build/golden.out examples/example9.au
 
 clean:
 	rm -rf build

@@ -38,7 +38,6 @@ Ast*  newInt(int v);
 Ast*  newStr(char* s);
 Ast*  newArray(int nodetype, char* name, int size);
 Ast*  newArrayAtr(int nodetype, char* name, Ast* idx, Ast* val);
-Ast* newArrayRead(char* name, Ast* idx);
 Value eval(Ast* n);
 Value mkInt(int i);
 Value mkFloat(float f);

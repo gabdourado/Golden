@@ -1,0 +1,20 @@
+// Example 9
+
+int fib[10]
+int i 
+
+fib[0] = 0
+fib[1] = 1
+
+i = 2
+while(i < 10) {
+    fib[i] = fib[i - 1] + fib[i - 2]
+    i = i + 1
+}
+
+print("Fibonacci:")
+i = 0
+while(i < 10) {
+    print(fib[i])
+    i = i + 1
+}
